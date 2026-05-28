@@ -72,8 +72,10 @@
           </div>
 
           <div class="d-grid gap-2">
-            <button @click="procesarCompra" class="btn btn-success btn-block py-2 fw-bold shadow-sm">
-              Finalizar Compra
+            <!-- Botón de checkout con spinner opcional -->
+            <button @click="procesarCompra" :disabled="procesando" class="btn btn-success btn-block py-2 fw-bold shadow-sm">
+              <span v-if="procesando" class="spinner-border spinner-border-sm me-2"></span>
+              {{ procesando ? 'Procesando...' : 'Finalizar Compra y Pagar' }}
             </button>
             <button @click="confirmarVaciar" class="btn btn-outline-danger btn-sm mt-2">
               Vaciar Carrito
@@ -87,8 +89,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import axios from 'axios'
 
 const items = ref([])
+const procesando = ref(false)
 
 const cargarCarrito = () => {
   items.value = JSON.parse(localStorage.getItem('carrito') || '[]')
@@ -96,7 +100,6 @@ const cargarCarrito = () => {
 
 const guardarCarrito = () => {
   localStorage.setItem('carrito', JSON.stringify(items.value))
-  // Despacha un evento global para que el icono de la barra de navegación se entere del cambio
   window.dispatchEvent(new Event('storage'))
 }
 
@@ -127,10 +130,27 @@ const confirmarVaciar = () => {
   }
 }
 
-const procesarCompra = () => {
-  alert('¡Compra procesada con éxito! Próximamente se conectará con el backend en la Práctica 5.')
-  items.value = []
-  guardarCarrito()
+// 🚀 CONEXIÓN CON LARAVEL (PRÁCTICA 5)
+const procesarCompra = async () => {
+  procesando.value = true
+  try {
+    // Mandamos el arreglo de productos a la API de Laravel
+    const respuesta = await axios.post('http://localhost:8000/api/pedidos', {
+      productos: items.value
+    })
+    
+    // Mostramos la alerta con el folio devuelto por el servidor
+    alert(`${respuesta.data.mensaje}\nFolio de Venta: ${respuesta.data.folio}\nTotal Cobrado: $${respuesta.data.total}`)
+    
+    // Limpiamos el carrito local tras la compra exitosa
+    items.value = []
+    guardarCarrito()
+  } catch (error) {
+    console.error('Error al procesar la compra en el servidor:', error)
+    alert('Hubo un problema al conectar con el servidor de Laravel. Inténtalo de nuevo.')
+  } finally {
+    procesando.value = false
+  }
 }
 
 onMounted(() => {
