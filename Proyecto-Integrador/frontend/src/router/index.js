@@ -7,6 +7,7 @@ import ProductoDetalle from '../views/ProductoDetalle.vue'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import NotFound from '../views/NotFound.vue'
+import CartView from '../views/CartView.vue' // <-- 1. IMPORTACIÓN COMPLETA DEL CARRITO
 
 import AdminLayout from '../layouts/AdminLayout.vue'
 import AdminDashboard from '../views/admin/Dashboard.vue'
@@ -20,6 +21,7 @@ const router = createRouter({
     { path: '/catalogo/:id', name: 'producto-detalle', component: ProductoDetalle, props: true },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    { path: '/carrito', name: 'carrito', component: CartView }, // <-- 2. RUTA PÚBLICA DEL CARRITO AGREGADA
     {
       path: '/admin',
       component: AdminLayout,

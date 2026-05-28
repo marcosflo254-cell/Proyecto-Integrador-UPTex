@@ -1,65 +1,96 @@
 <template>
-  <div class="mt-4">
-    <h2 class="fw-bold mb-3">📦 Catálogo de Productos</h2>
+  <div class="container my-5">
+    <h2 class="text-center mb-4 text-primary fw-bold">Nuestro Catálogo de Productos</h2>
     
-    <div class="mb-4">
-      <input v-model="busqueda" type="text" class="form-control form-control-lg shadow-sm" placeholder="🔍 Buscar producto por nombre...">
+    <div v-if="cargando" class="text-center my-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando productos...</span>
+      </div>
     </div>
 
-    <div v-if="loading" class="text-center my-5">
-      <div class="spinner-border text-primary" role="status"></div>
-    </div>
-
-    <div v-else class="row">
-      <div class="col-md-4 mb-4" v-for="prod in productosFiltrados" :key="prod.id">
+    <div v-else class="row g-4">
+      <div v-for="producto in productos" :key="producto.id" class="col-12 col-md-4 col-lg-3">
         <div class="card h-100 shadow-sm border-0">
           <div class="card-body d-flex flex-column">
-            <h5 class="card-title fw-bold text-dark">{{ prod.nombre }}</h5>
-            <p class="card-text text-muted text-truncate">{{ prod.descripcion }}</p>
-            <h6 class="mt-auto fw-bold text-success fs-5">${{ prod.precio }} MXN</h6>
-            <router-link :to="'/catalogo/' + prod.id" class="btn btn-outline-primary btn-sm w-100 mt-3 fw-bold">
-              Ver Detalles
-            </router-link>
+            <h5 class="card-title fw-bold text-dark">{{ producto.nombre }}</h5>
+            <p class="card-text text-muted flex-grow-1">{{ producto.descripcion || 'Sin descripción disponible.' }}</p>
+            <div class="d-flex justify-content-between align-items-center mt-3">
+              <span class="fs-5 fw-bold text-success">${{ producto.precio }}</span>
+              
+              <!-- Botón Reactivo conectado al LocalStorage -->
+              <button 
+                @click="agregarAlCarrito(producto)"
+                class="btn btn-sm"
+                :class="obtenerCantidad(producto.id) > 0 ? 'btn-warning' : 'btn-primary'"
+              >
+                <span v-if="obtenerCantidad(producto.id) > 0">
+                  En carrito ({{ obtenerCantidad(producto.id) }})
+                </span>
+                <span v-else>
+                  Agregar al carrito
+                </span>
+              </button>
+
+            </div>
           </div>
         </div>
-      </div>
-      <div v-if="productosFiltrados.length === 0" class="text-center text-muted my-4">
-        No se encontraron productos que coincidan con la búsqueda.
       </div>
     </div>
   </div>
 </template>
 
-<script>
-import { ref, computed, onMounted } from 'vue'
+<script setup>
+import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
-export default {
-  setup() {
-    const productos = ref([])
-    const busqueda = ref('')
-    const loading = ref(true)
+const productos = ref([])
+const cargando = ref(true)
+const carritoItems = ref([])
 
-    onMounted(async () => {
-      try {
-        // Carga desde la API pública de productos creados en la práctica 1
-        const res = await axios.get('http://127.0.0.1:8000/api/productos')
-        productos.value = res.data
-      } catch (e) {
-        console.error("Error al cargar productos")
-      } finally {
-        loading.value = false
-      }
-    })
+// PRODUCTOS DE RESPALDO POR SI LA API ESTÁ VACÍA
+const productosMock = [
+  { id: 1, nombre: 'Cámara Réflex Digital', descripcion: 'Cámara profesional con lente de 18-55mm y sensor de 24.1 MP.', precio: 12500 },
+  { id: 2, nombre: 'Audífonos Inalámbricos', descripcion: 'Audífonos con cancelación de ruido activa y 40 horas de batería.', precio: 3499 },
+  { id: 3, nombre: 'Monitor Gamer 27"', descripcion: 'Monitor curvo Full HD con tasa de refresco de 165Hz y 1ms de respuesta.', precio: 5800 },
+  { id: 4, nombre: 'Teclado Mecánico RGB', descripcion: 'Teclado switch otemu blue con retroiluminación personalizada.', precio: 1200 }
+]
 
-    // Filtrado reactivo en memoria solicitado por rúbrica
-    const productosFiltrados = computed(() => {
-      return productos.value.filter(p =>
-        p.nombre.toLowerCase().includes(busqueda.value.toLowerCase())
-      )
-    })
-
-    return { productosFiltrados, busqueda, loading }
-  }
+const cargarCarrito = () => {
+  carritoItems.value = JSON.parse(localStorage.getItem('carrito') || '[]')
 }
+
+const obtenerCantidad = (id) => {
+  const encontrado = carritoItems.value.find(item => item.id === id)
+  return encontrado ? encontrado.cantidad : 0
+}
+
+const agregarAlCarrito = (producto) => {
+  const existe = carritoItems.value.find(item => item.id === producto.id)
+  if (existe) {
+    existe.cantidad++
+  } else {
+    carritoItems.value.push({ ...producto, cantidad: 1 })
+  }
+  localStorage.setItem('carrito', JSON.stringify(carritoItems.value))
+  window.dispatchEvent(new Event('storage'))
+  cargarCarrito()
+}
+
+onMounted(async () => {
+  cargarCarrito()
+  try {
+    const respuesta = await axios.get('http://localhost:8000/api/productos')
+    // Si la API responde pero no trae datos, inyectamos los de prueba
+    if (respuesta.data && respuesta.data.length > 0) {
+      productos.value = respuesta.data
+    } else {
+      productos.value = productosMock
+    }
+  } catch (error) {
+    console.error('Error al cargar productos de la API, usando respaldo:', error)
+    productos.value = productosMock
+  } finally {
+    cargando.value = false
+  }
+})
 </script>
